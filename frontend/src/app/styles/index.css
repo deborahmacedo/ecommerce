@@ -1435,6 +1435,11 @@ form button svg {
   width: 38px;
 }
 
+.notification-toast.warning .notification-symbol {
+  background: rgba(196, 134, 45, 0.16);
+  color: #b57316;
+}
+
 .notification-toast.error .notification-symbol {
   background: rgba(163, 71, 46, 0.12);
   color: var(--clay);
@@ -1500,6 +1505,10 @@ form button svg {
   position: absolute;
   transform-origin: left;
   width: 100%;
+}
+
+.notification-toast.warning .notification-progress {
+  background: #b57316;
 }
 
 .notification-toast.error .notification-progress {

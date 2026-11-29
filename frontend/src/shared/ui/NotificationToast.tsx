@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 type NotificationToastProps = {
-  type: 'success' | 'error'
+  type: 'success' | 'warning' | 'error'
   message: string
   onClose: () => void
 }
@@ -17,6 +17,12 @@ export function NotificationToast({ type, message, onClose }: NotificationToastP
   }, [message, onClose])
 
   const isSuccess = type === 'success'
+  const title =
+    type === 'success'
+      ? 'Operação concluída'
+      : type === 'warning'
+        ? 'Atenção · Estoque negativo'
+        : 'Não foi possível concluir'
 
   const toastElement = (
     <aside
@@ -42,7 +48,7 @@ export function NotificationToast({ type, message, onClose }: NotificationToastP
         )}
       </div>
       <div className="notification-content">
-        <p>{isSuccess ? 'Operação concluída' : 'Não foi possível concluir'}</p>
+        <p>{title}</p>
         <span>{message}</span>
       </div>
       <button type="button" onClick={onClose} aria-label="Fechar notificação">
