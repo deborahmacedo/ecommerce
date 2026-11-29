@@ -15,8 +15,6 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # Em eventos pull_request, o actions/checkout faz checkout por padrão de
-      # refs/pull/<numero>/merge (resultado do merge preview da branch de origem com a develop).
       - name: Checkout do merge preview (origem + develop)
         uses: actions/checkout@v4
 
