@@ -135,10 +135,10 @@ Todas as 5 operações solicitadas no documento do projeto estão implementadas 
 ### 4. Saída de Estoque (Baixa)
 - **Rota:** `PUT /loja/produto/{codigo}/saida`
 - **Requisição:** `{"quantidade": 10}`
-- **Resposta Sucesso (200 OK):** `{"codigo": 123, "estoque": 5}`
+- **Resposta Sucesso (200 OK):** `{"codigo": 123, "estoque": 5}` *(permite saldo negativo caso a quantidade de saída supere o estoque atual)*
 - **Erros:**
   - `404 Not Found`: Produto informado não existe.
-  - `400 Bad Request`: Quantidade excede o saldo em estoque ou é <= 0.
+  - `400 Bad Request`: Código inválido ou quantidade não inteira / <= 0.
 
 ### 5. Venda (Atômica Multi-Item)
 - **Rota:** `POST /loja/venda`

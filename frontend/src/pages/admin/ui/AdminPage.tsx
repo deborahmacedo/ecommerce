@@ -49,7 +49,7 @@ function SubmitButton({ loading, children }: { loading: boolean; children: strin
   )
 }
 
-function FormInlineAlert({ message }: { message: { type: 'success' | 'error'; text: string } | null }) {
+function FormInlineAlert({ message }: { message: { type: 'success' | 'warning' | 'error'; text: string } | null }) {
   if (!message || message.type !== 'error') return null
   return (
     <div className="inline-form-alert error" role="alert">
@@ -70,7 +70,7 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
   const [tab, setTab] = useState<AdminTab>('overview')
   const [tabDirection, setTabDirection] = useState<TabDirection>('forward')
   const [loading, setLoading] = useState(false)
-  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+  const [message, setMessage] = useState<{ type: 'success' | 'warning' | 'error'; text: string } | null>(null)
   const [apiOnline, setApiOnline] = useState<boolean | null>(null)
 
   // Cache de produtos conhecidos na sessão
@@ -305,13 +305,20 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
       updateKnownStock(result.codigo, result.estoque)
       addActivity({
         kind: 'exit',
-        title: 'Saída de Estoque',
+        title: result.estoque < 0 ? 'Saída de Estoque (Saldo Negativo)' : 'Saída de Estoque',
         detail: `-${qtyNum} un. no produto ${result.codigo} · Novo saldo: ${result.estoque}`,
       })
-      setMessage({
-        type: 'success',
-        text: `Saída de ${qtyNum} un. realizada no produto ${result.codigo}. Saldo restante: ${result.estoque}.`,
-      })
+      if (result.estoque < 0) {
+        setMessage({
+          type: 'warning',
+          text: `O produto ${result.codigo} saiu além do disponível em estoque e ficou com saldo negativo (${result.estoque} un.).`,
+        })
+      } else {
+        setMessage({
+          type: 'success',
+          text: `Saída de ${qtyNum} un. realizada no produto ${result.codigo}. Saldo restante: ${result.estoque}.`,
+        })
+      }
       setExitQuantity('')
       setApiOnline(true)
     } catch (error) {
@@ -864,7 +871,7 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
             <h2>Saída de Estoque</h2>
             <p>
               Baixa por avaria, perda ou ajuste de inventário: subtrai a quantidade informada do
-              estoque do produto. Se a quantidade for maior que o estoque disponível, retorna erro.
+              estoque do produto, podendo deixar o saldo negativo caso supere o estoque atual.
             </p>
 
             {exitResult && (
@@ -879,6 +886,9 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
                 </div>
                 <p className="op-summary-meta">
                   Subtraídas <strong>-{exitResult.delta} unidades</strong> do acervo.
+                  {exitResult.estoque < 0 && (
+                    <> · <strong>Atenção: saída excedeu o estoque disponível!</strong></>
+                  )}
                 </p>
               </div>
             )}
@@ -909,7 +919,7 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
                 onChange={(e) => setExitQuantity(e.target.value)}
                 placeholder="Ex.: 5"
               />
-              <small className="field-hint">Número inteiro positivo (não pode exceder o saldo)</small>
+              <small className="field-hint">Número inteiro positivo</small>
             </label>
 
             <FormInlineAlert message={message} />
