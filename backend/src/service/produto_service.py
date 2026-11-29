@@ -36,7 +36,7 @@ class ProdutoService:
         if produto is None:
             raise ProdutoNaoEncontradoError(codigo)
 
-        produto.estoque += quantidade
+        produto.estoque -= quantidade # ERRO INTRODUZIDO AQUI, ERA: produto.estoque += quantidade 
         self.repository.atualizar(produto)
         return {"codigo": produto.codigo, "estoque": produto.estoque}
 
