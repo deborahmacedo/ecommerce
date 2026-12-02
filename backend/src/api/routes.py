@@ -16,9 +16,18 @@ service = ProdutoService()
 venda_service = VendaService()
 
 
-@router.post("/produto", response_model=ProdutoResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/produto",
+    response_model=ProdutoResponse,
+    response_model_exclude_none=True,
+    status_code=status.HTTP_201_CREATED,
+)
 def cadastrar_produto(payload: ProdutoCreateRequest) -> dict:
-    return service.cadastrar_produto(codigo=payload.codigo, preco=payload.preco)
+    return service.cadastrar_produto(
+        codigo=payload.codigo,
+        preco=payload.preco,
+        tipo=payload.tipo,
+    )
 
 
 @router.get(

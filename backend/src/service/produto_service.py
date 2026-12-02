@@ -3,7 +3,7 @@ from src.models.exceptions import (
     ProdutoDuplicadoError,
     ProdutoNaoEncontradoError,
 )
-from src.models.produto import Produto
+from src.models.produto import Produto, ProdutoDestaque, TipoProduto
 from src.repository.produto_repository import ProdutoRepository
 
 
@@ -11,17 +11,48 @@ class ProdutoService:
     def __init__(self, repository: ProdutoRepository | None = None) -> None:
         self.repository = repository or ProdutoRepository()
 
-    def cadastrar_produto(self, codigo: int, preco: float) -> dict:
+    @staticmethod
+    def _validar_tipo(tipo: str | None) -> str:
+        if tipo is None:
+            return TipoProduto.NORMAL.value
+
+        if not isinstance(tipo, str):
+            raise DadosInvalidosError("Tipo de produto inválido. Valores aceitos: NORMAL, DESTAQUE.")
+
+        tipo_normalizado = tipo.strip().upper()
+        tipos_validos = {item.value for item in TipoProduto}
+        if tipo_normalizado not in tipos_validos:
+            raise DadosInvalidosError("Tipo de produto inválido. Valores aceitos: NORMAL, DESTAQUE.")
+
+        return tipo_normalizado
+
+    def cadastrar_produto(self, codigo: int, preco: float, tipo: str | None = None) -> dict:
         if isinstance(codigo, bool) or not isinstance(codigo, int) or codigo <= 0:
             raise DadosInvalidosError("O código do produto deve ser um inteiro positivo.")
 
         if isinstance(preco, bool) or not isinstance(preco, (int, float)) or preco <= 0:
             raise DadosInvalidosError("O preço do produto deve ser maior que zero.")
 
+        tipo_normalizado = self._validar_tipo(tipo)
+
         if self.repository.buscar_por_codigo(codigo) is not None:
             raise ProdutoDuplicadoError(f"Já existe um produto cadastrado com o código {codigo}.")
 
-        novo_produto = Produto(codigo=codigo, preco=round(float(preco), 2), estoque=0)
+        preco_arredondado = round(float(preco), 2)
+        if tipo_normalizado == TipoProduto.DESTAQUE.value:
+            novo_produto: Produto = ProdutoDestaque(
+                codigo=codigo,
+                preco=preco_arredondado,
+                estoque=0,
+            )
+        else:
+            novo_produto = Produto(
+                codigo=codigo,
+                preco=preco_arredondado,
+                estoque=0,
+                tipo=tipo_normalizado,
+            )
+
         self.repository.adicionar(novo_produto)
         return novo_produto.to_dict()
 
