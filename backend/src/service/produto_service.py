@@ -1,5 +1,6 @@
 from src.models.exceptions import (
     DadosInvalidosError,
+    EstoqueInsuficienteError,
     ProdutoDuplicadoError,
     ProdutoNaoEncontradoError,
 )
@@ -60,6 +61,9 @@ class ProdutoService:
         produto = self.repository.buscar_por_codigo(codigo)
         if produto is None:
             raise ProdutoNaoEncontradoError(codigo)
+
+        if quantidade > produto.estoque:
+            raise EstoqueInsuficienteError(codigo)
 
         produto.estoque -= quantidade
         self.repository.atualizar(produto)
