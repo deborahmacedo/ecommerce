@@ -2871,6 +2871,11 @@ footer form button {
   color: var(--ocean);
 }
 
+.type-badge.featured {
+  background: rgba(163, 71, 46, 0.14);
+  color: var(--clay);
+}
+
 .table-actions {
   align-items: center;
   display: flex;

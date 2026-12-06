@@ -8,7 +8,7 @@ from src.models.exceptions import (
     ProdutoDuplicadoError,
     ProdutoNaoEncontradoError,
 )
-from src.models.produto import ProdutoCreateRequest, ReajustePrecoRequest
+from src.models.produto import ProdutoCreateRequest, ProdutoDestaque, ReajustePrecoRequest
 from src.repository.produto_repository import ProdutoRepository
 from src.service.produto_service import ProdutoService
 
@@ -46,6 +46,19 @@ class TestCadastrarProduto:
             "tipo": "IMPORTADO",
         }
 
+    def test_cadastrar_produto_destaque_inicia_com_10_pontos(
+        self, produto_service: ProdutoService
+    ) -> None:
+        resultado = produto_service.cadastrar_produto(codigo=128, preco=99.90, tipo="DESTAQUE")
+
+        assert resultado == {
+            "codigo": 128,
+            "preco": 99.90,
+            "estoque": 0,
+            "tipo": "DESTAQUE",
+            "pontuacao": 10,
+        }
+
     def test_cadastrar_produto_rejeita_tipo_invalido(self, produto_service: ProdutoService) -> None:
         with pytest.raises(DadosInvalidosError):
             produto_service.cadastrar_produto(codigo=126, preco=20.0, tipo="PROMOCIONAL")
@@ -65,6 +78,7 @@ class TestCadastrarProduto:
 
         assert produto is not None
         assert produto.tipo == "NORMAL"
+        assert not isinstance(produto, ProdutoDestaque)
 
     def test_cadastrar_produto_rejeita_codigo_duplicado(self, produto_service: ProdutoService) -> None:
         produto_service.cadastrar_produto(codigo=123, preco=59.90)
@@ -107,6 +121,20 @@ class TestEntradaEstoque:
     def test_entrada_estoque_produto_inexistente(self, produto_service: ProdutoService) -> None:
         with pytest.raises(ProdutoNaoEncontradoError):
             produto_service.entrada_estoque(codigo=999, quantidade=10)
+
+    def test_entrada_estoque_preserva_pontuacao_produto_destaque(
+        self,
+        produto_service: ProdutoService,
+        repository: ProdutoRepository,
+    ) -> None:
+        produto_service.cadastrar_produto(codigo=200, preco=80.0, tipo="DESTAQUE")
+
+        produto_service.entrada_estoque(codigo=200, quantidade=25)
+        produto = repository.buscar_por_codigo(200)
+
+        assert isinstance(produto, ProdutoDestaque)
+        assert produto.estoque == 25
+        assert produto.pontuacao == 10
 
 
 class TestSaidaEstoque:

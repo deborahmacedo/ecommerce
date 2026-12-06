@@ -6,7 +6,7 @@ from src.models.exceptions import (
     ProdutoDuplicadoError,
     ProdutoNaoEncontradoError,
 )
-from src.models.produto import Produto, TipoProduto
+from src.models.produto import Produto, ProdutoDestaque, TipoProduto
 from src.repository.produto_repository import ProdutoRepository
 
 
@@ -49,12 +49,20 @@ class ProdutoService:
         if self.repository.buscar_por_codigo(codigo) is not None:
             raise ProdutoDuplicadoError(f"Já existe um produto cadastrado com o código {codigo}.")
 
-        novo_produto = Produto(
-            codigo=codigo,
-            preco=round(float(preco), 2),
-            estoque=0,
-            tipo=tipo_normalizado,
-        )
+        preco_arredondado = round(float(preco), 2)
+        if tipo_normalizado == TipoProduto.DESTAQUE.value:
+            novo_produto: Produto = ProdutoDestaque(
+                codigo=codigo,
+                preco=preco_arredondado,
+                estoque=0,
+            )
+        else:
+            novo_produto = Produto(
+                codigo=codigo,
+                preco=preco_arredondado,
+                estoque=0,
+                tipo=tipo_normalizado,
+            )
         self.repository.adicionar(novo_produto)
         return novo_produto.to_dict()
 

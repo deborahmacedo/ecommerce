@@ -51,13 +51,14 @@ async function apiRequest<T>(path: string, options: ApiOptions = {}): Promise<T>
   return data as T
 }
 
-export type ProductType = 'NORMAL' | 'IMPORTADO'
+export type ProductType = 'NORMAL' | 'DESTAQUE' | 'IMPORTADO'
 
 export type ProductResponse = {
   codigo: number
   preco: number
   estoque: number
   tipo?: ProductType
+  pontuacao?: number
 }
 
 export type StockResponse = {

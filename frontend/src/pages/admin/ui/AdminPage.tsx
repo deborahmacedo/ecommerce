@@ -76,6 +76,11 @@ const productTypeOptions: Array<{
     subtitle: 'Produto padrão do catálogo',
   },
   {
+    value: 'DESTAQUE',
+    label: 'Destaque (Popularidade)',
+    subtitle: 'Inicia com 10 pts · +1 pt a cada 10 un. vendidas',
+  },
+  {
     value: 'IMPORTADO',
     label: 'Importado',
     subtitle: 'Elegível para reajuste percentual de preço',
@@ -319,20 +324,25 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
 
     try {
       const product = await storeApi.createProduct(codeNum, priceNum, productType)
-      const tipoLabel = product.tipo === 'IMPORTADO' ? 'Importado' : 'Normal'
       setKnownProducts((current) => [
         product,
         ...current.filter((item) => item.codigo !== product.codigo),
       ])
       setLastCreated(product)
+      const typeDetail =
+        product.tipo === 'DESTAQUE'
+          ? `Destaque (${product.pontuacao ?? 10} pts)`
+          : product.tipo === 'IMPORTADO'
+            ? 'Importado'
+            : 'Normal'
       addActivity({
         kind: 'product',
         title: 'Produto Cadastrado',
-        detail: `Código ${product.codigo} · ${tipoLabel} · ${money.format(product.preco)} · Estoque inicial: 0`,
+        detail: `Código ${product.codigo} · ${typeDetail} · ${money.format(product.preco)} · Estoque inicial: 0`,
       })
       setMessage({
         type: 'success',
-        text: `Produto ${product.codigo} (${tipoLabel}) cadastrado com sucesso (HTTP 201 Created).`,
+        text: `Produto ${product.codigo} (${typeDetail}) cadastrado com sucesso (HTTP 201 Created).`,
       })
       setProductCode('')
       setProductPrice('')
@@ -520,9 +530,35 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
       const result = await storeApi.createSale(payloadItems)
       setLastSaleResult(result)
 
-      // Atualiza o estoque de cada item retornado na venda
+      // Atualiza o estoque e pontuação de popularidade de cada item retornado na venda
+      const soldQtyByCode = new Map<number, number>()
+      const latestStockByCode = new Map<number, number>()
       result.itens.forEach((it) => {
-        updateKnownStock(it.codigo, it.estoque)
+        soldQtyByCode.set(it.codigo, (soldQtyByCode.get(it.codigo) ?? 0) + it.quantidade)
+        latestStockByCode.set(it.codigo, it.estoque)
+      })
+
+      setKnownProducts((current) => {
+        const updated = current.map((p) => {
+          const newStock = latestStockByCode.get(p.codigo)
+          if (newStock === undefined) return p
+          const soldQty = soldQtyByCode.get(p.codigo) ?? 0
+          const extraPoints =
+            p.tipo === 'DESTAQUE' ? Math.floor(soldQty / 10) : 0
+          return {
+            ...p,
+            estoque: newStock,
+            ...(p.tipo === 'DESTAQUE'
+              ? { pontuacao: (p.pontuacao ?? 10) + extraPoints }
+              : {}),
+          }
+        })
+        latestStockByCode.forEach((estoque, codigo) => {
+          if (!updated.some((p) => p.codigo === codigo)) {
+            updated.push({ codigo, preco: 0, estoque })
+          }
+        })
+        return updated
       })
 
       addActivity({
@@ -713,7 +749,7 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
               <button className="op-card" onClick={() => changeTab('cadastrar')}>
                 <span className="op-tag">POST /loja/produto</span>
                 <h3>1. Cadastrar Produto</h3>
-                <p>Cria produto (Normal ou Importado) com código e preço. Estoque inicial é 0.</p>
+                <p>Cria produto (Normal, Destaque ou Importado) com código e preço. Estoque inicial é 0.</p>
                 <span className="op-arrow">Acessar →</span>
               </button>
 
@@ -769,7 +805,7 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
                   <thead>
                     <tr>
                       <th>Código</th>
-                      <th>Tipo</th>
+                      <th>Tipo / Popularidade</th>
                       <th>Preço</th>
                       <th>Estoque Atual</th>
                       <th style={{ textAlign: 'right' }}>Ações Rápidas</th>
@@ -782,7 +818,11 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
                           <strong>#{p.codigo}</strong>
                         </td>
                         <td>
-                          {p.tipo === 'IMPORTADO' ? (
+                          {p.tipo === 'DESTAQUE' ? (
+                            <span className="type-badge featured">
+                              Destaque · {p.pontuacao ?? 10} pts
+                            </span>
+                          ) : p.tipo === 'IMPORTADO' ? (
                             <span className="type-badge imported">Importado</span>
                           ) : (
                             <span className="type-badge">
@@ -875,8 +915,8 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
             <p className="eyebrow">Operação 1 · POST /loja/produto</p>
             <h2>Cadastrar Produto</h2>
             <p>
-              Solicita um código inteiro, um preço decimal e o tipo do produto (Normal ou
-              Importado). Conforme especificação, o estoque inicial é sempre zero.
+              Solicita um código inteiro, um preço decimal e o tipo do produto (Normal, Destaque ou
+              Importado). O estoque inicial é sempre zero e produtos Destaque começam com 10 pontos.
             </p>
 
             {lastCreated && (
@@ -891,8 +931,17 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
                 </div>
                 <p className="op-summary-meta">
                   Tipo:{' '}
-                  <strong>{lastCreated.tipo === 'IMPORTADO' ? 'Importado' : 'Normal'}</strong> ·
-                  Saldo inicial: <strong>0 unidades</strong>
+                  <strong>
+                    {lastCreated.tipo === 'DESTAQUE'
+                      ? 'Destaque'
+                      : lastCreated.tipo === 'IMPORTADO'
+                        ? 'Importado'
+                        : 'Normal'}
+                  </strong>
+                  {lastCreated.tipo === 'DESTAQUE' && (
+                    <> · Popularidade inicial: <strong>{lastCreated.pontuacao ?? 10} pts</strong></>
+                  )}
+                  {' '}· Saldo inicial: <strong>0 unidades</strong>
                 </p>
                 <button
                   type="button"
@@ -946,7 +995,7 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
               </span>
               <ProductTypeDropdown value={productType} onChange={setProductType} />
               <small className="field-hint">
-                Produtos do tipo Importado recebem reajuste percentual via operação dedicada
+                Destaque inicia com 10 pts (+1 a cada 10 un. vendidas) · Importado recebe reajuste percentual dedicado
               </small>
             </div>
 

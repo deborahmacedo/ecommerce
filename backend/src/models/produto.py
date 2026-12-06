@@ -7,6 +7,7 @@ class TipoProduto(str, Enum):
     """Tipos de produto suportados pelo sistema."""
 
     NORMAL = "NORMAL"
+    DESTAQUE = "DESTAQUE"
     IMPORTADO = "IMPORTADO"
 
 
@@ -25,12 +26,32 @@ class Produto:
     @classmethod
     def from_dict(cls, data: dict) -> "Produto":
         tipo = str(data.get("tipo") or TipoProduto.NORMAL.value).upper()
+        if tipo == TipoProduto.DESTAQUE.value:
+            return ProdutoDestaque(
+                codigo=int(data["codigo"]),
+                preco=float(data["preco"]),
+                estoque=int(data["estoque"]),
+                tipo=TipoProduto.DESTAQUE.value,
+                pontuacao=int(data.get("pontuacao", 10)),
+            )
         return cls(
             codigo=int(data["codigo"]),
             preco=float(data["preco"]),
             estoque=int(data["estoque"]),
             tipo=tipo,
         )
+
+
+@dataclass
+class ProdutoDestaque(Produto):
+    """Produto destaque com pontuação de popularidade."""
+
+    tipo: str = TipoProduto.DESTAQUE.value
+    pontuacao: int = 10
+
+    def registrar_venda(self, quantidade: int) -> None:
+        """Incrementa 1 ponto a cada 10 unidades vendidas na venda."""
+        self.pontuacao += quantidade // 10
 
 
 class ProdutoCreateRequest(BaseModel):
@@ -44,6 +65,7 @@ class ProdutoResponse(BaseModel):
     preco: float
     estoque: int
     tipo: str
+    pontuacao: int | None = None
 
 
 class ReajustePrecoRequest(BaseModel):
