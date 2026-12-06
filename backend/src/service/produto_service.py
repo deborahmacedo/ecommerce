@@ -1,10 +1,12 @@
+import math
+
 from src.models.exceptions import (
     DadosInvalidosError,
     EstoqueInsuficienteError,
     ProdutoDuplicadoError,
     ProdutoNaoEncontradoError,
 )
-from src.models.produto import Produto
+from src.models.produto import Produto, TipoProduto
 from src.repository.produto_repository import ProdutoRepository
 
 
@@ -12,19 +14,73 @@ class ProdutoService:
     def __init__(self, repository: ProdutoRepository | None = None) -> None:
         self.repository = repository or ProdutoRepository()
 
-    def cadastrar_produto(self, codigo: int, preco: float) -> dict:
+    @staticmethod
+    def _validar_tipo(tipo: str | None) -> str:
+        if tipo is None:
+            return TipoProduto.NORMAL.value
+
+        if not isinstance(tipo, str):
+            tipos = ", ".join(item.value for item in TipoProduto)
+            raise DadosInvalidosError(f"Tipo de produto inválido. Valores aceitos: {tipos}.")
+
+        tipo_normalizado = tipo.strip().upper()
+        tipos_validos = {item.value for item in TipoProduto}
+        if tipo_normalizado not in tipos_validos:
+            tipos = ", ".join(item.value for item in TipoProduto)
+            raise DadosInvalidosError(f"Tipo de produto inválido. Valores aceitos: {tipos}.")
+
+        return tipo_normalizado
+
+    def cadastrar_produto(self, codigo: int, preco: float, tipo: str | None = None) -> dict:
         if isinstance(codigo, bool) or not isinstance(codigo, int) or codigo <= 0:
             raise DadosInvalidosError("O código do produto deve ser um inteiro positivo.")
 
-        if isinstance(preco, bool) or not isinstance(preco, (int, float)) or preco <= 0:
+        if (
+            isinstance(preco, bool)
+            or not isinstance(preco, (int, float))
+            or math.isnan(preco)
+            or math.isinf(preco)
+            or preco <= 0
+        ):
             raise DadosInvalidosError("O preço do produto deve ser maior que zero.")
+
+        tipo_normalizado = self._validar_tipo(tipo)
 
         if self.repository.buscar_por_codigo(codigo) is not None:
             raise ProdutoDuplicadoError(f"Já existe um produto cadastrado com o código {codigo}.")
 
-        novo_produto = Produto(codigo=codigo, preco=round(float(preco), 2), estoque=0)
+        novo_produto = Produto(
+            codigo=codigo,
+            preco=round(float(preco), 2),
+            estoque=0,
+            tipo=tipo_normalizado,
+        )
         self.repository.adicionar(novo_produto)
         return novo_produto.to_dict()
+
+    def reajustar_importados(self, taxa: float) -> list[dict]:
+        """Aplica reajuste percentual de preço apenas aos produtos do tipo IMPORTADO."""
+        if (
+            isinstance(taxa, bool)
+            or not isinstance(taxa, (int, float))
+            or math.isnan(taxa)
+            or math.isinf(taxa)
+            or taxa <= 0
+        ):
+            raise DadosInvalidosError("A taxa de reajuste deve ser maior que zero.")
+
+        produtos = self.repository.listar_todos()
+        importados_atualizados: list[dict] = []
+
+        for produto in produtos:
+            if produto.tipo == TipoProduto.IMPORTADO.value:
+                produto.preco = round(produto.preco * (1 + float(taxa) / 100), 2)
+                importados_atualizados.append(produto.to_dict())
+
+        if importados_atualizados:
+            self.repository.salvar_todos(produtos)
+
+        return importados_atualizados
 
     def entrada_estoque(self, codigo: int, quantidade: int) -> dict:
         if isinstance(codigo, bool) or not isinstance(codigo, int) or codigo <= 0:
