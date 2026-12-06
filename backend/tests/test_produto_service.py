@@ -93,6 +93,9 @@ class TestCadastrarProduto:
         with pytest.raises(DadosInvalidosError):
             produto_service.cadastrar_produto(codigo=10, preco=0)
 
+        with pytest.raises(DadosInvalidosError):
+                    produto_service.cadastrar_produto(codigo=12, preco=-1)
+
 
 class TestConsultarEstoque:
     def test_consultar_estoque_retorna_saldo_correto(self, produto_service: ProdutoService) -> None:
@@ -121,6 +124,18 @@ class TestEntradaEstoque:
     def test_entrada_estoque_produto_inexistente(self, produto_service: ProdutoService) -> None:
         with pytest.raises(ProdutoNaoEncontradoError):
             produto_service.entrada_estoque(codigo=999, quantidade=10)
+
+    @pytest.mark.parametrize("quantidade_invalida", [0, -5])
+    def test_entrada_estoque_rejeita_quantidade_nao_positiva_e_nao_altera_saldo(
+        self, produto_service: ProdutoService, quantidade_invalida: int
+    ) -> None:
+        produto_service.cadastrar_produto(codigo=123, preco=59.90)
+        produto_service.entrada_estoque(codigo=123, quantidade=15)
+
+        with pytest.raises(DadosInvalidosError):
+            produto_service.entrada_estoque(codigo=123, quantidade=quantidade_invalida)
+
+        assert produto_service.consultar_estoque(codigo=123) == {"codigo": 123, "estoque": 15}
 
     def test_entrada_estoque_preserva_pontuacao_produto_destaque(
         self,
@@ -157,6 +172,18 @@ class TestSaidaEstoque:
 
         assert resultado == {"codigo": 123, "estoque": 0}
         assert produto_service.consultar_estoque(codigo=123) == {"codigo": 123, "estoque": 0}
+
+    @pytest.mark.parametrize("quantidade_invalida", [0, -3])
+    def test_saida_estoque_rejeita_quantidade_nao_positiva_e_nao_altera_saldo(
+        self, produto_service: ProdutoService, quantidade_invalida: int
+    ) -> None:
+        produto_service.cadastrar_produto(codigo=123, preco=59.90)
+        produto_service.entrada_estoque(codigo=123, quantidade=15)
+
+        with pytest.raises(DadosInvalidosError):
+            produto_service.saida_estoque(codigo=123, quantidade=quantidade_invalida)
+
+        assert produto_service.consultar_estoque(codigo=123) == {"codigo": 123, "estoque": 15}
 
     def test_saida_estoque_insuficiente_rejeita_e_nao_altera_saldo(
         self, produto_service: ProdutoService
