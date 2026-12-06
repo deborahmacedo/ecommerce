@@ -18,4 +18,6 @@ class ProdutoNaoEncontradoError(LojaDomainError):
 
 
 class EstoqueInsuficienteError(LojaDomainError):
-    """Levantada quando a quantidade solicitada excede o estoque disponível."""
+    def __init__(self, codigo: int) -> None:
+        self.codigo = codigo
+        super().__init__(f"Estoque insuficiente para o produto {codigo}")

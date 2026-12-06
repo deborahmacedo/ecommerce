@@ -41,9 +41,7 @@ class VendaService:
 
             acumulado = solicitado_por_codigo.get(codigo, 0) + quantidade
             if acumulado > mapa_produtos[codigo].estoque:
-                raise EstoqueInsuficienteError(
-                    f"Estoque insuficiente para o produto {codigo}. Disponível: {mapa_produtos[codigo].estoque}."
-                )
+                raise EstoqueInsuficienteError(codigo)
 
             solicitado_por_codigo[codigo] = acumulado
             itens_validados.append(ItemVenda(codigo=codigo, quantidade=quantidade))

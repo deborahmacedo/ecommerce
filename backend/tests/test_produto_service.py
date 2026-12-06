@@ -3,6 +3,7 @@ import pytest
 
 from src.models.exceptions import (
     DadosInvalidosError,
+    EstoqueInsuficienteError,
     ProdutoDuplicadoError,
     ProdutoNaoEncontradoError,
 )
@@ -133,14 +134,28 @@ class TestSaidaEstoque:
         assert resultado == {"codigo": 123, "estoque": 5}
         assert produto_service.consultar_estoque(codigo=123) == {"codigo": 123, "estoque": 5}
 
-    def test_saida_estoque_permite_saldo_negativo(self, produto_service: ProdutoService) -> None:
+    def test_saida_estoque_zera_saldo_quando_quantidade_igual_ao_estoque(
+        self, produto_service: ProdutoService
+    ) -> None:
         produto_service.cadastrar_produto(codigo=123, preco=59.90)
         produto_service.entrada_estoque(codigo=123, quantidade=5)
 
-        resultado = produto_service.saida_estoque(codigo=123, quantidade=12)
+        resultado = produto_service.saida_estoque(codigo=123, quantidade=5)
 
-        assert resultado == {"codigo": 123, "estoque": -7}
-        assert produto_service.consultar_estoque(codigo=123) == {"codigo": 123, "estoque": -7}
+        assert resultado == {"codigo": 123, "estoque": 0}
+        assert produto_service.consultar_estoque(codigo=123) == {"codigo": 123, "estoque": 0}
+
+    def test_saida_estoque_insuficiente_rejeita_e_nao_altera_saldo(
+        self, produto_service: ProdutoService
+    ) -> None:
+        produto_service.cadastrar_produto(codigo=123, preco=59.90)
+        produto_service.entrada_estoque(codigo=123, quantidade=5)
+
+        with pytest.raises(EstoqueInsuficienteError) as exc_info:
+            produto_service.saida_estoque(codigo=123, quantidade=12)
+
+        assert str(exc_info.value) == "Estoque insuficiente para o produto 123"
+        assert produto_service.consultar_estoque(codigo=123) == {"codigo": 123, "estoque": 5}
 
     def test_saida_estoque_produto_inexistente(self, produto_service: ProdutoService) -> None:
         with pytest.raises(ProdutoNaoEncontradoError):
