@@ -32,6 +32,9 @@ class TestCadastrarProduto:
         with pytest.raises(DadosInvalidosError):
             produto_service.cadastrar_produto(codigo=10, preco=0)
 
+        with pytest.raises(DadosInvalidosError):
+                    produto_service.cadastrar_produto(codigo=12, preco=-1)
+
 
 class TestConsultarEstoque:
     def test_consultar_estoque_retorna_saldo_correto(self, produto_service: ProdutoService) -> None:
