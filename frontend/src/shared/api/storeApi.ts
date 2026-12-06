@@ -28,7 +28,9 @@ async function apiRequest<T>(path: string, options: ApiOptions = {}): Promise<T>
 
   if (!response.ok) {
     let message = 'Não foi possível concluir a operação.'
-    if (typeof data?.detail === 'string') {
+    if (typeof data?.erro === 'string') {
+      message = data.erro
+    } else if (typeof data?.detail === 'string') {
       message = data.detail
     } else if (Array.isArray(data?.detail) && data.detail.length > 0) {
       // Pydantic validation errors
@@ -49,10 +51,14 @@ async function apiRequest<T>(path: string, options: ApiOptions = {}): Promise<T>
   return data as T
 }
 
+export type ProductType = 'NORMAL' | 'DESTAQUE' | 'IMPORTADO'
+
 export type ProductResponse = {
   codigo: number
   preco: number
   estoque: number
+  tipo?: ProductType
+  pontuacao?: number
 }
 
 export type StockResponse = {
@@ -82,10 +88,10 @@ export const storeApi = {
     apiRequest<{ status: string }>('/health'),
 
   // 1. Cadastrar Produto: POST /loja/produto
-  createProduct: (codigo: number, preco: number) =>
+  createProduct: (codigo: number, preco: number, tipo?: ProductType) =>
     apiRequest<ProductResponse>('/loja/produto', {
       method: 'POST',
-      body: { codigo, preco },
+      body: { codigo, preco, ...(tipo ? { tipo } : {}) },
     }),
 
   // 2. Consultar Estoque: GET /loja/produto/{codigo}/estoque
@@ -111,5 +117,12 @@ export const storeApi = {
     apiRequest<SaleResponse>('/loja/venda', {
       method: 'POST',
       body: { itens },
+    }),
+
+  // 6. Reajuste de Preço (Importados): PUT /loja/produto/reajuste
+  readjustImportedPrices: (taxa: number) =>
+    apiRequest<ProductResponse[]>('/loja/produto/reajuste', {
+      method: 'PUT',
+      body: { taxa },
     }),
 }

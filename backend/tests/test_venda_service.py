@@ -5,6 +5,8 @@ from src.models.exceptions import (
     EstoqueInsuficienteError,
     ProdutoNaoEncontradoError,
 )
+from src.models.produto import ProdutoDestaque
+from src.repository.produto_repository import ProdutoRepository
 from src.service.produto_service import ProdutoService
 from src.service.venda_service import VendaService
 
@@ -106,3 +108,70 @@ class TestRealizarVenda:
 
         assert produto_service.consultar_estoque(codigo=123) == {"codigo": 123, "estoque": 15}
         assert produto_service.consultar_estoque(codigo=456) == {"codigo": 456, "estoque": 8}
+    def test_realizar_venda_produto_destaque_acumula_pontuacao(
+        self,
+        produto_service: ProdutoService,
+        venda_service: VendaService,
+        repository: ProdutoRepository,
+    ) -> None:
+        produto_service.cadastrar_produto(codigo=300, preco=25.0, tipo="DESTAQUE")
+        produto_service.entrada_estoque(codigo=300, quantidade=100)
+
+        venda_service.realizar_venda(itens=[{"codigo": 300, "quantidade": 54}])
+        produto = repository.buscar_por_codigo(300)
+        assert isinstance(produto, ProdutoDestaque)
+        assert produto.pontuacao == 15
+
+        venda_service.realizar_venda(itens=[{"codigo": 300, "quantidade": 9}])
+        produto = repository.buscar_por_codigo(300)
+        assert isinstance(produto, ProdutoDestaque)
+        assert produto.pontuacao == 15
+
+        venda_service.realizar_venda(itens=[{"codigo": 300, "quantidade": 10}])
+        produto = repository.buscar_por_codigo(300)
+        assert isinstance(produto, ProdutoDestaque)
+        assert produto.pontuacao == 16
+
+    def test_realizar_venda_produto_destaque_mesmo_codigo_repetido_na_venda(
+        self,
+        produto_service: ProdutoService,
+        venda_service: VendaService,
+        repository: ProdutoRepository,
+    ) -> None:
+        produto_service.cadastrar_produto(codigo=301, preco=15.0, tipo="DESTAQUE")
+        produto_service.entrada_estoque(codigo=301, quantidade=20)
+
+        venda_service.realizar_venda(
+            itens=[
+                {"codigo": 301, "quantidade": 6},
+                {"codigo": 301, "quantidade": 6},
+            ]
+        )
+
+        produto = repository.buscar_por_codigo(301)
+        assert isinstance(produto, ProdutoDestaque)
+        assert produto.pontuacao == 11
+
+    def test_realizar_venda_com_falha_nao_altera_pontuacao_produto_destaque(
+        self,
+        produto_service: ProdutoService,
+        venda_service: VendaService,
+        repository: ProdutoRepository,
+    ) -> None:
+        produto_service.cadastrar_produto(codigo=302, preco=30.0, tipo="DESTAQUE")
+        produto_service.entrada_estoque(codigo=302, quantidade=50)
+        produto_service.cadastrar_produto(codigo=303, preco=10.0)
+        produto_service.entrada_estoque(codigo=303, quantidade=1)
+
+        with pytest.raises(EstoqueInsuficienteError):
+            venda_service.realizar_venda(
+                itens=[
+                    {"codigo": 302, "quantidade": 20},
+                    {"codigo": 303, "quantidade": 5},
+                ]
+            )
+
+        produto = repository.buscar_por_codigo(302)
+        assert isinstance(produto, ProdutoDestaque)
+        assert produto.pontuacao == 10
+        assert produto.estoque == 50
