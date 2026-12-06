@@ -1689,18 +1689,24 @@ form button svg {
   padding: 65px 7vw;
 }
 
-.admin-form label {
+.admin-form label,
+.admin-field {
   display: flex;
   flex-direction: column;
+  gap: 12px;
+}
+
+.admin-form label,
+.admin-field-label {
   font-size: 11px;
   font-weight: 600;
-  gap: 12px;
   letter-spacing: 0.11em;
   text-transform: uppercase;
 }
 
 .admin-form input {
   background: transparent;
+  border: none;
   border-bottom: 1px solid var(--line);
   font-family: 'DM Sans', sans-serif;
   font-size: 24px;
@@ -1712,6 +1718,135 @@ form button svg {
 
 .admin-form input:focus {
   border-color: var(--ink);
+}
+
+.type-dropdown {
+  position: relative;
+  width: 100%;
+}
+
+.type-dropdown-trigger {
+  align-items: center;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  cursor: pointer;
+  display: flex;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 24px;
+  font-weight: 500;
+  gap: 12px;
+  justify-content: space-between;
+  outline: none;
+  padding: 9px 0 13px;
+  text-align: left;
+  transition: border-color 180ms ease;
+  width: 100%;
+}
+
+.type-dropdown-trigger:hover,
+.type-dropdown-trigger:focus-visible,
+.type-dropdown-trigger.is-open {
+  border-color: var(--ink);
+}
+
+.type-dropdown-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.type-dropdown-chevron {
+  align-items: center;
+  color: rgba(33, 29, 24, 0.65);
+  display: inline-flex;
+  flex-shrink: 0;
+  transition:
+    transform 200ms ease,
+    color 180ms ease;
+}
+
+.type-dropdown-trigger.is-open .type-dropdown-chevron {
+  color: var(--ink);
+  transform: rotate(180deg);
+}
+
+.type-dropdown-menu {
+  animation: message-in 160ms ease;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  box-shadow: 0 18px 36px rgba(33, 29, 24, 0.12);
+  left: 0;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 30;
+}
+
+.type-dropdown-option {
+  align-items: center;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(33, 29, 24, 0.1);
+  color: var(--ink);
+  cursor: pointer;
+  display: flex;
+  font-family: 'DM Sans', sans-serif;
+  gap: 14px;
+  justify-content: space-between;
+  padding: 14px 16px;
+  text-align: left;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease;
+  width: 100%;
+}
+
+.type-dropdown-option:last-child {
+  border-bottom: none;
+}
+
+.type-dropdown-option:hover:not(.is-selected),
+.type-dropdown-option:focus-visible:not(.is-selected) {
+  background: var(--cream);
+  outline: none;
+}
+
+.type-dropdown-option.is-selected {
+  background: var(--ocean);
+  color: var(--paper);
+}
+
+.type-dropdown-option.is-selected:hover {
+  background: var(--ocean-dark);
+}
+
+.type-dropdown-option-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.type-dropdown-option-copy strong {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.type-dropdown-option-copy small {
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.type-dropdown-option.is-selected .type-dropdown-option-copy small {
+  opacity: 0.85;
+}
+
+.type-dropdown-check {
+  font-size: 13px;
+  font-weight: 600;
+  flex-shrink: 0;
 }
 
 .price-input,
@@ -2481,7 +2616,8 @@ footer form button {
     gap: 27px;
   }
 
-  .admin-form input {
+  .admin-form input,
+  .type-dropdown-trigger {
     font-size: 27px;
   }
 
@@ -2701,6 +2837,23 @@ footer form button {
 
 .stock-badge.out-stock {
   background: rgba(163, 71, 46, 0.12);
+  color: var(--clay);
+}
+
+.type-badge {
+  background: rgba(20, 20, 19, 0.06);
+  border-radius: 12px;
+  color: var(--ink);
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  padding: 3px 8px;
+  white-space: nowrap;
+}
+
+.type-badge.featured {
+  background: rgba(163, 71, 46, 0.14);
   color: var(--clay);
 }
 

@@ -1,6 +1,7 @@
-import { FormEvent, useEffect, useMemo, useState } from 'react'
+import { FormEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ProductResponse,
+  ProductType,
   SaleItem,
   SaleResponse,
   StockResponse,
@@ -62,6 +63,133 @@ function FormInlineAlert({ message }: { message: { type: 'success' | 'warning' |
   )
 }
 
+const productTypeOptions: Array<{
+  value: ProductType
+  label: string
+  subtitle: string
+}> = [
+  {
+    value: 'NORMAL',
+    label: 'Normal (Padrão)',
+    subtitle: 'Produto padrão do catálogo',
+  },
+  {
+    value: 'DESTAQUE',
+    label: 'Destaque (Popularidade)',
+    subtitle: 'Inicia com 10 pts · +1 pt a cada 10 un. vendidas',
+  },
+]
+
+function ProductTypeDropdown({
+  value,
+  onChange,
+}: {
+  value: ProductType
+  onChange: (next: ProductType) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const containerRef = useRef<HTMLDivElement | null>(null)
+  const selected =
+    productTypeOptions.find((option) => option.value === value) ?? productTypeOptions[0]
+
+  useEffect(() => {
+    if (!open) return
+
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setOpen(false)
+      }
+    }
+
+    const handleEscape = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpen(false)
+      }
+    }
+
+    document.addEventListener('mousedown', handleOutsideClick)
+    document.addEventListener('keydown', handleEscape)
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick)
+      document.removeEventListener('keydown', handleEscape)
+    }
+  }, [open])
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      if (!open) {
+        setOpen(true)
+        return
+      }
+      const currentIndex = productTypeOptions.findIndex((o) => o.value === value)
+      const delta = event.key === 'ArrowDown' ? 1 : -1
+      const nextIndex =
+        (currentIndex + delta + productTypeOptions.length) % productTypeOptions.length
+      onChange(productTypeOptions[nextIndex].value)
+    }
+  }
+
+  return (
+    <div className="type-dropdown" ref={containerRef}>
+      <button
+        id="product-type-trigger"
+        type="button"
+        className={`type-dropdown-trigger ${open ? 'is-open' : ''}`}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-labelledby="product-type-label product-type-trigger"
+        onClick={() => setOpen((current) => !current)}
+        onKeyDown={handleKeyDown}
+      >
+        <span className="type-dropdown-value">{selected.label}</span>
+        <span className="type-dropdown-chevron" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+            <path
+              d="M3.5 6L8 10.5L12.5 6"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </span>
+      </button>
+
+      {open && (
+        <div className="type-dropdown-menu" role="listbox" aria-labelledby="product-type-label">
+          {productTypeOptions.map((option) => {
+            const isSelected = option.value === value
+            return (
+              <button
+                key={option.value}
+                type="button"
+                role="option"
+                aria-selected={isSelected}
+                className={`type-dropdown-option ${isSelected ? 'is-selected' : ''}`}
+                onClick={() => {
+                  onChange(option.value)
+                  setOpen(false)
+                }}
+              >
+                <span className="type-dropdown-option-copy">
+                  <strong>{option.label}</strong>
+                  <small>{option.subtitle}</small>
+                </span>
+                {isSelected && (
+                  <span className="type-dropdown-check" aria-hidden="true">
+                    ✓
+                  </span>
+                )}
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
 interface AdminPageProps {
   onBackToStore?: () => void
 }
@@ -80,6 +208,7 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
   // 1. Cadastrar Produto
   const [productCode, setProductCode] = useState('')
   const [productPrice, setProductPrice] = useState('')
+  const [productType, setProductType] = useState<ProductType>('NORMAL')
   const [lastCreated, setLastCreated] = useState<ProductResponse | null>(null)
 
   // 2. Consultar Estoque
@@ -180,23 +309,28 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
     }
 
     try {
-      const product = await storeApi.createProduct(codeNum, priceNum)
+      const product = await storeApi.createProduct(codeNum, priceNum, productType)
       setKnownProducts((current) => [
         product,
         ...current.filter((item) => item.codigo !== product.codigo),
       ])
       setLastCreated(product)
+      const typeDetail =
+        product.tipo === 'DESTAQUE'
+          ? `Destaque (${product.pontuacao ?? 10} pts)`
+          : 'Normal'
       addActivity({
         kind: 'product',
         title: 'Produto Cadastrado',
-        detail: `Código ${product.codigo} · ${money.format(product.preco)} · Estoque inicial: 0`,
+        detail: `Código ${product.codigo} · ${typeDetail} · ${money.format(product.preco)} · Estoque inicial: 0`,
       })
       setMessage({
         type: 'success',
-        text: `Produto ${product.codigo} cadastrado com sucesso (HTTP 201 Created).`,
+        text: `Produto ${product.codigo} (${typeDetail}) cadastrado com sucesso (HTTP 201 Created).`,
       })
       setProductCode('')
       setProductPrice('')
+      setProductType('NORMAL')
       setApiOnline(true)
     } catch (error) {
       setMessage({ type: 'error', text: (error as Error).message })
@@ -380,9 +514,35 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
       const result = await storeApi.createSale(payloadItems)
       setLastSaleResult(result)
 
-      // Atualiza o estoque de cada item retornado na venda
+      // Atualiza o estoque e pontuação de popularidade de cada item retornado na venda
+      const soldQtyByCode = new Map<number, number>()
+      const latestStockByCode = new Map<number, number>()
       result.itens.forEach((it) => {
-        updateKnownStock(it.codigo, it.estoque)
+        soldQtyByCode.set(it.codigo, (soldQtyByCode.get(it.codigo) ?? 0) + it.quantidade)
+        latestStockByCode.set(it.codigo, it.estoque)
+      })
+
+      setKnownProducts((current) => {
+        const updated = current.map((p) => {
+          const newStock = latestStockByCode.get(p.codigo)
+          if (newStock === undefined) return p
+          const soldQty = soldQtyByCode.get(p.codigo) ?? 0
+          const extraPoints =
+            p.tipo === 'DESTAQUE' ? Math.floor(soldQty / 10) : 0
+          return {
+            ...p,
+            estoque: newStock,
+            ...(p.tipo === 'DESTAQUE'
+              ? { pontuacao: (p.pontuacao ?? 10) + extraPoints }
+              : {}),
+          }
+        })
+        latestStockByCode.forEach((estoque, codigo) => {
+          if (!updated.some((p) => p.codigo === codigo)) {
+            updated.push({ codigo, preco: 0, estoque })
+          }
+        })
+        return updated
       })
 
       addActivity({
@@ -512,7 +672,7 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
               <button className="op-card" onClick={() => changeTab('cadastrar')}>
                 <span className="op-tag">POST /loja/produto</span>
                 <h3>1. Cadastrar Produto</h3>
-                <p>Cria produto com código e preço. Estoque inicial é sempre 0.</p>
+                <p>Cria produto (Normal ou Destaque) com código e preço. Estoque inicial é 0.</p>
                 <span className="op-arrow">Acessar →</span>
               </button>
 
@@ -561,6 +721,7 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
                   <thead>
                     <tr>
                       <th>Código</th>
+                      <th>Tipo / Popularidade</th>
                       <th>Preço</th>
                       <th>Estoque Atual</th>
                       <th style={{ textAlign: 'right' }}>Ações Rápidas</th>
@@ -571,6 +732,17 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
                       <tr key={p.codigo}>
                         <td>
                           <strong>#{p.codigo}</strong>
+                        </td>
+                        <td>
+                          {p.tipo === 'DESTAQUE' ? (
+                            <span className="type-badge featured">
+                              Destaque · {p.pontuacao ?? 10} pts
+                            </span>
+                          ) : (
+                            <span className="type-badge">
+                              {p.tipo === 'NORMAL' ? 'Normal' : '—'}
+                            </span>
+                          )}
                         </td>
                         <td>{p.preco > 0 ? money.format(p.preco) : '—'}</td>
                         <td>
@@ -657,8 +829,8 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
             <p className="eyebrow">Operação 1 · POST /loja/produto</p>
             <h2>Cadastrar Produto</h2>
             <p>
-              Solicita um código inteiro e um preço decimal. Conforme especificação, o estoque
-              inicial do novo produto é sempre definido como zero.
+              Solicita um código inteiro, um preço decimal e o tipo do produto (Normal ou
+              Destaque). O estoque inicial é sempre zero e produtos Destaque começam com 10 pontos.
             </p>
 
             {lastCreated && (
@@ -672,7 +844,11 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
                   <strong className="op-summary-value">{money.format(lastCreated.preco)}</strong>
                 </div>
                 <p className="op-summary-meta">
-                  Saldo inicial: <strong>0 unidades</strong>
+                  Tipo: <strong>{lastCreated.tipo === 'DESTAQUE' ? 'Destaque' : 'Normal'}</strong>
+                  {lastCreated.tipo === 'DESTAQUE' && (
+                    <> · Popularidade inicial: <strong>{lastCreated.pontuacao ?? 10} pts</strong></>
+                  )}
+                  {' '}· Saldo inicial: <strong>0 unidades</strong>
                 </p>
                 <button
                   type="button"
@@ -719,6 +895,16 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
               </div>
               <small className="field-hint">Valor decimal (ex.: 59.90)</small>
             </label>
+
+            <div className="admin-field">
+              <span id="product-type-label" className="admin-field-label">
+                Tipo do produto
+              </span>
+              <ProductTypeDropdown value={productType} onChange={setProductType} />
+              <small className="field-hint">
+                Destaque inicia com 10 pontos e ganha +1 ponto a cada 10 unidades vendidas
+              </small>
+            </div>
 
             <FormInlineAlert message={message} />
             <SubmitButton loading={loading}>Cadastrar Produto</SubmitButton>
