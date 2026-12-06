@@ -1625,6 +1625,10 @@ form button svg {
   background: var(--ink);
 }
 
+.activity-list i.price {
+  background: var(--ocean);
+}
+
 .activity-list h3 {
   font-family: 'Italiana', serif;
   font-size: 18px;
@@ -1850,12 +1854,14 @@ form button svg {
 }
 
 .price-input,
+.percent-input,
 .lookup-input {
   align-items: center;
   display: flex;
 }
 
-.price-input {
+.price-input,
+.percent-input {
   align-items: baseline;
   border-bottom: 1px solid var(--line);
 }
@@ -1867,7 +1873,15 @@ form button svg {
   padding: 0 14px 13px 0;
 }
 
-.price-input input {
+.percent-input span {
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  padding: 0 0 13px 14px;
+}
+
+.price-input input,
+.percent-input input {
   border-bottom: 0;
   min-width: 0;
 }
@@ -2850,6 +2864,11 @@ footer form button {
   letter-spacing: 0.05em;
   padding: 3px 8px;
   white-space: nowrap;
+}
+
+.type-badge.imported {
+  background: rgba(40, 91, 99, 0.14);
+  color: var(--ocean);
 }
 
 .type-badge.featured {

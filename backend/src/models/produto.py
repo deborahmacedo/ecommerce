@@ -8,6 +8,7 @@ class TipoProduto(str, Enum):
 
     NORMAL = "NORMAL"
     DESTAQUE = "DESTAQUE"
+    IMPORTADO = "IMPORTADO"
 
 
 @dataclass
@@ -65,6 +66,10 @@ class ProdutoResponse(BaseModel):
     estoque: int
     tipo: str
     pontuacao: int | None = None
+
+
+class ReajustePrecoRequest(BaseModel):
+    taxa: float
 
 
 class MovimentacaoEstoqueRequest(BaseModel):

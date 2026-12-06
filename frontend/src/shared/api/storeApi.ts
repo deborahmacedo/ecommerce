@@ -51,7 +51,7 @@ async function apiRequest<T>(path: string, options: ApiOptions = {}): Promise<T>
   return data as T
 }
 
-export type ProductType = 'NORMAL' | 'DESTAQUE'
+export type ProductType = 'NORMAL' | 'DESTAQUE' | 'IMPORTADO'
 
 export type ProductResponse = {
   codigo: number
@@ -117,5 +117,12 @@ export const storeApi = {
     apiRequest<SaleResponse>('/loja/venda', {
       method: 'POST',
       body: { itens },
+    }),
+
+  // 6. Reajuste de Preço (Importados): PUT /loja/produto/reajuste
+  readjustImportedPrices: (taxa: number) =>
+    apiRequest<ProductResponse[]>('/loja/produto/reajuste', {
+      method: 'PUT',
+      body: { taxa },
     }),
 }

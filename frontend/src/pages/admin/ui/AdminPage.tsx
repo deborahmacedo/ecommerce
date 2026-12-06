@@ -16,6 +16,7 @@ export type AdminTab =
   | 'entrada'
   | 'saida'
   | 'venda'
+  | 'reajuste'
 
 type TabDirection = 'forward' | 'backward'
 
@@ -26,6 +27,7 @@ const adminTabs: Array<{ value: AdminTab; label: string }> = [
   { value: 'entrada', label: '3. Entrada de Estoque' },
   { value: 'saida', label: '4. Saída de Estoque' },
   { value: 'venda', label: '5. Realizar Venda' },
+  { value: 'reajuste', label: '6. Reajustar Importados' },
 ]
 
 type Activity = {
@@ -33,7 +35,7 @@ type Activity = {
   title: string
   detail: string
   time: string
-  kind: 'entry' | 'exit' | 'product' | 'sale' | 'consult'
+  kind: 'entry' | 'exit' | 'product' | 'sale' | 'consult' | 'price'
 }
 
 const money = new Intl.NumberFormat('pt-BR', {
@@ -77,6 +79,11 @@ const productTypeOptions: Array<{
     value: 'DESTAQUE',
     label: 'Destaque (Popularidade)',
     subtitle: 'Inicia com 10 pts · +1 pt a cada 10 un. vendidas',
+  },
+  {
+    value: 'IMPORTADO',
+    label: 'Importado',
+    subtitle: 'Elegível para reajuste percentual de preço',
   },
 ]
 
@@ -231,6 +238,13 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
   ])
   const [lastSaleResult, setLastSaleResult] = useState<SaleResponse | null>(null)
 
+  // 6. Reajuste de Preço (Produtos Importados)
+  const [readjustRate, setReadjustRate] = useState('')
+  const [lastReadjustment, setLastReadjustment] = useState<{
+    taxa: number
+    items: ProductResponse[]
+  } | null>(null)
+
   // Checagem de saúde da API
   const verifyApiHealth = async () => {
     try {
@@ -318,7 +332,9 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
       const typeDetail =
         product.tipo === 'DESTAQUE'
           ? `Destaque (${product.pontuacao ?? 10} pts)`
-          : 'Normal'
+          : product.tipo === 'IMPORTADO'
+            ? 'Importado'
+            : 'Normal'
       addActivity({
         kind: 'product',
         title: 'Produto Cadastrado',
@@ -566,6 +582,67 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
     }
   }
 
+  // 6. Reajustar Preço de Importados (PUT /loja/produto/reajuste)
+  const handleReadjustPrices = async (event: FormEvent) => {
+    event.preventDefault()
+    setMessage(null)
+    setLastReadjustment(null)
+
+    const taxaNum = parseFloat(readjustRate)
+    if (isNaN(taxaNum) || taxaNum <= 0) {
+      setMessage({ type: 'error', text: 'A taxa de reajuste deve ser maior que zero.' })
+      return
+    }
+
+    setLoading(true)
+
+    try {
+      const updatedImported = await storeApi.readjustImportedPrices(taxaNum)
+      setLastReadjustment({ taxa: taxaNum, items: updatedImported })
+
+      if (updatedImported.length > 0) {
+        const updatedMap = new Map(updatedImported.map((item) => [item.codigo, item]))
+        setKnownProducts((current) => {
+          const next = current.map((p) => updatedMap.get(p.codigo) ?? p)
+          updatedImported.forEach((item) => {
+            if (!next.some((p) => p.codigo === item.codigo)) {
+              next.push(item)
+            }
+          })
+          return next
+        })
+      }
+
+      addActivity({
+        kind: 'price',
+        title: 'Reajuste de Importados',
+        detail:
+          updatedImported.length > 0
+            ? `Taxa +${taxaNum}% · ${updatedImported.length} ${updatedImported.length === 1 ? 'produto importado atualizado' : 'produtos importados atualizados'}`
+            : `Taxa +${taxaNum}% · Nenhum produto importado cadastrado`,
+      })
+
+      if (updatedImported.length > 0) {
+        setMessage({
+          type: 'success',
+          text: `Reajuste de ${taxaNum}% aplicado a ${updatedImported.length} ${updatedImported.length === 1 ? 'produto importado' : 'produtos importados'} (HTTP 200 OK).`,
+        })
+      } else {
+        setMessage({
+          type: 'warning',
+          text: 'Operação concluída (HTTP 200 OK), mas não há produtos do tipo Importado cadastrados.',
+        })
+      }
+
+      setReadjustRate('')
+      setApiOnline(true)
+    } catch (error) {
+      setMessage({ type: 'error', text: (error as Error).message })
+    } finally {
+      setLoading(false)
+    }
+  }
+
   // Ações de atalho
   const quickConsult = (codigo: number) => {
     setConsultCode(String(codigo))
@@ -663,8 +740,8 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
           <div className="quick-actions-bar">
             <div className="admin-section-title">
               <div>
-                <p className="eyebrow">Operações da Tarefa 01</p>
-                <h2>Acesso Direto às 5 Funcionalidades</h2>
+                <p className="eyebrow">Operações da API</p>
+                <h2>Acesso Direto às Funcionalidades</h2>
               </div>
             </div>
 
@@ -672,7 +749,7 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
               <button className="op-card" onClick={() => changeTab('cadastrar')}>
                 <span className="op-tag">POST /loja/produto</span>
                 <h3>1. Cadastrar Produto</h3>
-                <p>Cria produto (Normal ou Destaque) com código e preço. Estoque inicial é 0.</p>
+                <p>Cria produto (Normal, Destaque ou Importado) com código e preço. Estoque inicial é 0.</p>
                 <span className="op-arrow">Acessar →</span>
               </button>
 
@@ -701,6 +778,13 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
                 <span className="op-tag">POST /loja/venda</span>
                 <h3>5. Realizar Venda</h3>
                 <p>Operação atômica multi-item com cálculo de total e subtotais.</p>
+                <span className="op-arrow">Acessar →</span>
+              </button>
+
+              <button className="op-card" onClick={() => changeTab('reajuste')}>
+                <span className="op-tag">PUT /loja/produto/reajuste</span>
+                <h3>6. Reajustar Importados</h3>
+                <p>Aplica taxa percentual de reajuste somente aos produtos Importados.</p>
                 <span className="op-arrow">Acessar →</span>
               </button>
             </div>
@@ -738,6 +822,8 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
                             <span className="type-badge featured">
                               Destaque · {p.pontuacao ?? 10} pts
                             </span>
+                          ) : p.tipo === 'IMPORTADO' ? (
+                            <span className="type-badge imported">Importado</span>
                           ) : (
                             <span className="type-badge">
                               {p.tipo === 'NORMAL' ? 'Normal' : '—'}
@@ -829,8 +915,8 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
             <p className="eyebrow">Operação 1 · POST /loja/produto</p>
             <h2>Cadastrar Produto</h2>
             <p>
-              Solicita um código inteiro, um preço decimal e o tipo do produto (Normal ou
-              Destaque). O estoque inicial é sempre zero e produtos Destaque começam com 10 pontos.
+              Solicita um código inteiro, um preço decimal e o tipo do produto (Normal, Destaque ou
+              Importado). O estoque inicial é sempre zero e produtos Destaque começam com 10 pontos.
             </p>
 
             {lastCreated && (
@@ -844,7 +930,14 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
                   <strong className="op-summary-value">{money.format(lastCreated.preco)}</strong>
                 </div>
                 <p className="op-summary-meta">
-                  Tipo: <strong>{lastCreated.tipo === 'DESTAQUE' ? 'Destaque' : 'Normal'}</strong>
+                  Tipo:{' '}
+                  <strong>
+                    {lastCreated.tipo === 'DESTAQUE'
+                      ? 'Destaque'
+                      : lastCreated.tipo === 'IMPORTADO'
+                        ? 'Importado'
+                        : 'Normal'}
+                  </strong>
                   {lastCreated.tipo === 'DESTAQUE' && (
                     <> · Popularidade inicial: <strong>{lastCreated.pontuacao ?? 10} pts</strong></>
                   )}
@@ -902,7 +995,7 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
               </span>
               <ProductTypeDropdown value={productType} onChange={setProductType} />
               <small className="field-hint">
-                Destaque inicia com 10 pontos e ganha +1 ponto a cada 10 unidades vendidas
+                Destaque inicia com 10 pts (+1 a cada 10 un. vendidas) · Importado recebe reajuste percentual dedicado
               </small>
             </div>
 
@@ -1221,10 +1314,105 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
         </div>
       )}
 
+      {/* ================================================================= */}
+      {/* 6. ABA: REAJUSTAR IMPORTADOS */}
+      {/* ================================================================= */}
+      {tab === 'reajuste' && (
+        <div className={`admin-workspace ${motionClass}`}>
+          <div className="workspace-copy">
+            <p className="eyebrow">Operação 6 · PUT /loja/produto/reajuste</p>
+            <h2>Reajustar Importados</h2>
+            <p>
+              Informa uma taxa percentual para aplicar reajuste de preço a todos os produtos
+              cadastrados do tipo Importado. Produtos dos tipos Normal ou Destaque não são
+              alterados.
+            </p>
+
+            {lastReadjustment && (
+              <div className="op-summary">
+                <div className="op-summary-header">
+                  <span className="summary-status-dot" />
+                  <span className="summary-status-label">Reajuste aplicado</span>
+                </div>
+                <div className="op-summary-main">
+                  <span className="op-summary-code">
+                    {lastReadjustment.items.length}{' '}
+                    {lastReadjustment.items.length === 1
+                      ? 'produto importado'
+                      : 'produtos importados'}
+                  </span>
+                  <strong className="op-summary-value">+{lastReadjustment.taxa}%</strong>
+                </div>
+
+                {lastReadjustment.items.length > 0 ? (
+                  <>
+                    <p className="op-summary-meta">
+                      Preços atualizados exclusivamente para o tipo <strong>IMPORTADO</strong>.
+                    </p>
+                    <div className="op-summary-table-wrapper">
+                      <table className="op-summary-table">
+                        <thead>
+                          <tr>
+                            <th>Cód.</th>
+                            <th>Tipo</th>
+                            <th>Novo Preço</th>
+                            <th>Saldo</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {lastReadjustment.items.map((item) => (
+                            <tr key={item.codigo}>
+                              <td>#{item.codigo}</td>
+                              <td>{item.tipo ?? 'IMPORTADO'}</td>
+                              <td>{money.format(item.preco)}</td>
+                              <td>{item.estoque} un.</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
+                ) : (
+                  <p className="op-summary-meta">
+                    Nenhum produto do tipo <strong>IMPORTADO</strong> cadastrado. Nenhum preço foi
+                    alterado.
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+
+          <form className="admin-form" onSubmit={handleReadjustPrices}>
+            <label>
+              Taxa percentual de reajuste
+              <div className="percent-input">
+                <input
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  required
+                  value={readjustRate}
+                  onChange={(e) => setReadjustRate(e.target.value)}
+                  placeholder="10.5"
+                />
+                <span>%</span>
+              </div>
+              <small className="field-hint">
+                Percentual positivo (ex.: 10.5 para +10,5% · R$ 200,00 → R$ 221,00)
+              </small>
+            </label>
+
+            <FormInlineAlert message={message} />
+            <SubmitButton loading={loading}>Aplicar Reajuste nos Importados</SubmitButton>
+          </form>
+        </div>
+      )}
+
       <p className="admin-note">
-        * Conforme a especificação do projeto DIM0517 (Tarefa 01), a API expõe estritamente as 5
-        operações padronizadas. Os dados exibidos na aba Visão Geral refletem os produtos e
-        movimentações executados durante a sessão atual.
+        * Conforme a especificação do projeto DIM0517, a API disponibiliza o cadastro por tipo
+        (incluindo IMPORTADO) e o reajuste percentual exclusivo para produtos importados, além das
+        operações de estoque e venda atômica. Os dados exibidos na aba Visão Geral refletem os
+        produtos e movimentações executados durante a sessão atual.
       </p>
     </section>
   )
