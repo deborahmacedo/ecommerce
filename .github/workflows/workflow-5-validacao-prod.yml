@@ -1,0 +1,135 @@
+name: Workflow 5 - Validação de Produção
+
+on:
+  pull_request:
+    branches:
+      - main
+    types:
+      - opened
+      - synchronize
+      - reopened
+
+jobs:
+  prod-validation:
+    name: Validar Produção (Build, Testes e Docker API)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Verificar se a branch de origem é release/* ou hotfix/*
+        run: |
+          HEAD_REF="${{ github.head_ref }}"
+          if [[ ! "$HEAD_REF" =~ ^(release|hotfix)/.+ ]]; then
+            echo "::error::Branch de origem inválida ('$HEAD_REF'). Apenas branches release/* ou hotfix/* podem abrir PR para main."
+            exit 1
+          fi
+          echo "Branch de origem validada: $HEAD_REF"
+
+      - name: Checkout do merge preview
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: 'backend/requirements.txt'
+
+      - name: Instalar dependências do back-end e de testes
+        run: pip install -r backend/requirements.txt
+
+      - name: Build e checagem sintática do back-end
+        run: python -m compileall -f -q backend/src backend/tests
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: 'frontend/package-lock.json'
+
+      - name: Instalar dependências do front-end
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build do front-end
+        working-directory: frontend
+        run: npm run build
+
+      - name: Executar testes unitários
+        run: pytest backend/tests -v
+
+      - name: Construir imagem Docker e iniciar container da API
+        run: |
+          docker build -t ecommerce-api:test .
+          docker run -d --name ecommerce-api-container -p 8000:8000 ecommerce-api:test
+
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/health > /dev/null 2>&1 || curl -fsS http://127.0.0.1:8000/docs > /dev/null 2>&1; then
+              echo "Container da API pronto!"
+              break
+            fi
+            if [ "$i" -eq 30 ]; then
+              echo "::error::Timeout aguardando o container da API iniciar."
+              docker logs ecommerce-api-container
+              exit 1
+            fi
+            sleep 1
+          done
+
+      - name: Executar testes de integração contra os 5 endpoints da API REST
+        run: |
+          set -e
+
+          assert_status() {
+            local esperado="$1"
+            local obtido="$2"
+            local passo="$3"
+            local corpo="$4"
+            if [ "$obtido" != "$esperado" ]; then
+              echo "::error::Falha em '$passo': esperado HTTP $esperado, obtido HTTP $obtido. Resposta: $corpo"
+              exit 1
+            fi
+            echo "[OK] $passo -> HTTP $obtido"
+          }
+
+          # 1. POST /loja/produto (Cadastrar Produto)
+          RESP=$(curl -s -w "\n%{http_code}" -X POST "http://127.0.0.1:8000/loja/produto" \
+            -H "Content-Type: application/json" \
+            -d '{"codigo": 9001, "preco": 50.0}')
+          BODY=$(echo "$RESP" | sed '$d')
+          CODE=$(echo "$RESP" | tail -n1)
+          assert_status "201" "$CODE" "POST /loja/produto" "$BODY"
+
+          # 2. GET /loja/produto/{codigo}/estoque (Consultar Estoque)
+          RESP=$(curl -s -w "\n%{http_code}" -X GET "http://127.0.0.1:8000/loja/produto/9001/estoque")
+          BODY=$(echo "$RESP" | sed '$d')
+          CODE=$(echo "$RESP" | tail -n1)
+          assert_status "200" "$CODE" "GET /loja/produto/9001/estoque" "$BODY"
+
+          # 3. PUT /loja/produto/{codigo}/entrada (Entrada de Estoque)
+          RESP=$(curl -s -w "\n%{http_code}" -X PUT "http://127.0.0.1:8000/loja/produto/9001/entrada" \
+            -H "Content-Type: application/json" \
+            -d '{"quantidade": 20}')
+          BODY=$(echo "$RESP" | sed '$d')
+          CODE=$(echo "$RESP" | tail -n1)
+          assert_status "200" "$CODE" "PUT /loja/produto/9001/entrada" "$BODY"
+
+          # 4. PUT /loja/produto/{codigo}/saida (Saída de Estoque)
+          RESP=$(curl -s -w "\n%{http_code}" -X PUT "http://127.0.0.1:8000/loja/produto/9001/saida" \
+            -H "Content-Type: application/json" \
+            -d '{"quantidade": 5}')
+          BODY=$(echo "$RESP" | sed '$d')
+          CODE=$(echo "$RESP" | tail -n1)
+          assert_status "200" "$CODE" "PUT /loja/produto/9001/saida" "$BODY"
+
+          # 5. POST /loja/venda (Venda)
+          RESP=$(curl -s -w "\n%{http_code}" -X POST "http://127.0.0.1:8000/loja/venda" \
+            -H "Content-Type: application/json" \
+            -d '{"itens": [{"codigo": 9001, "quantidade": 3}]}')
+          BODY=$(echo "$RESP" | sed '$d')
+          CODE=$(echo "$RESP" | tail -n1)
+          assert_status "201" "$CODE" "POST /loja/venda" "$BODY"
+
+      - name: Encerrar e remover container Docker
+        if: always()
+        run: docker rm -f ecommerce-api-container || true
