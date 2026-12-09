@@ -6,6 +6,7 @@ from src.models.produto import (
     MovimentacaoEstoqueRequest,
     ProdutoCreateRequest,
     ProdutoResponse,
+    ReajustePrecoRequest,
 )
 from src.models.venda import VendaCreateRequest, VendaResponse
 from src.service.produto_service import ProdutoService
@@ -16,9 +17,28 @@ service = ProdutoService()
 venda_service = VendaService()
 
 
-@router.post("/produto", response_model=ProdutoResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/produto",
+    response_model=ProdutoResponse,
+    response_model_exclude_none=True,
+    status_code=status.HTTP_201_CREATED,
+)
 def cadastrar_produto(payload: ProdutoCreateRequest) -> dict:
-    return service.cadastrar_produto(codigo=payload.codigo, preco=payload.preco)
+    return service.cadastrar_produto(
+        codigo=payload.codigo,
+        preco=payload.preco,
+        tipo=payload.tipo,
+    )
+
+
+@router.put(
+    "/produto/reajuste",
+    response_model=list[ProdutoResponse],
+    response_model_exclude_none=True,
+    status_code=status.HTTP_200_OK,
+)
+def reajustar_produtos_importados(payload: ReajustePrecoRequest) -> list[dict]:
+    return service.reajustar_importados(taxa=payload.taxa)
 
 
 @router.get(
