@@ -1,0 +1,78 @@
+name: Workflow 4 - Validação de Release Candidate
+
+on:
+  push:
+    tags:
+      - 'rc-[0-9]+.[0-9]+.[0-9]+'
+
+jobs:
+  rc-validation:
+    name: Validar Release Candidate
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout completo do repositório
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verificar se a tag pertence a uma branch release/**
+        run: |
+          git fetch origin '+refs/heads/release/*:refs/remotes/origin/release/*'
+          MATCHING_BRANCHES=$(git branch -r --contains "${{ github.sha }}" 'origin/release/*')
+
+          if [ -z "$MATCHING_BRANCHES" ]; then
+            echo "::error::A tag ${GITHUB_REF_NAME} (${{ github.sha }}) não aponta para um commit contido em nenhuma branch release/**."
+            exit 1
+          fi
+
+          echo "Tag ${GITHUB_REF_NAME} validada nas branches:"
+          echo "$MATCHING_BRANCHES"
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: 'backend/requirements.txt'
+
+      - name: Instalar dependências do back-end e de testes
+        run: |
+          pip install -r backend/requirements.txt
+          pip install pylint
+
+      - name: Build e checagem sintática do back-end
+        run: python -m compileall -f -q backend/src backend/tests
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: 'frontend/package-lock.json'
+
+      - name: Instalar dependências do front-end
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build do front-end
+        working-directory: frontend
+        run: npm run build
+
+      - name: Executar testes unitários
+        run: pytest backend/tests -v
+
+      - name: Executar análise estática de qualidade (Pylint)
+        run: |
+          TAG_NAME="${GITHUB_REF_NAME}"
+          REPORT_FILE="quality-${TAG_NAME}.txt"
+          pylint backend/src backend/tests > "$REPORT_FILE" 2>&1 || true
+          cat "$REPORT_FILE"
+
+      - name: Publicar artefato de qualidade
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-${{ github.ref_name }}.txt
+          path: quality-${{ github.ref_name }}.txt
+          if-no-files-found: error

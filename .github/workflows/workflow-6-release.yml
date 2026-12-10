@@ -1,0 +1,58 @@
+name: Workflow 6 - Marcação da Release
+
+on:
+  pull_request:
+    branches:
+      - main
+    types:
+      - closed
+
+permissions:
+  contents: write
+
+jobs:
+  tag-release:
+    name: Criar Tag de Release na Main
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.merged == true
+
+    steps:
+      - name: Checkout completo com tags
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+
+      - name: Calcular e publicar próxima tag rel-X.Y.Z
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          git fetch --tags origin
+
+          LATEST_TAG=$(git tag -l 'rel-[0-9]*.[0-9]*.[0-9]*' | sort -V | tail -n 1)
+
+          if [ -z "$LATEST_TAG" ]; then
+            NEXT_TAG="rel-1.0.0"
+          else
+            VERSION="${LATEST_TAG#rel-}"
+            IFS='.' read -r X Y Z <<< "$VERSION"
+
+            if [[ "$HEAD_REF" == release/* ]]; then
+              NEXT_TAG="rel-${X}.$((Y + 1)).0"
+            elif [[ "$HEAD_REF" == hotfix/* ]]; then
+              NEXT_TAG="rel-${X}.${Y}.$((Z + 1))"
+            else
+              echo "::error::Branch de origem não suportada para tag de release: $HEAD_REF"
+              exit 1
+            fi
+          fi
+
+          echo "Tag anterior: ${LATEST_TAG:-nenhuma}"
+          echo "Nova tag calculada: $NEXT_TAG (origem: $HEAD_REF)"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          git tag -a "$NEXT_TAG" "$MERGE_SHA" -m "Release $NEXT_TAG a partir de $HEAD_REF"
+          git push origin "refs/tags/$NEXT_TAG"
