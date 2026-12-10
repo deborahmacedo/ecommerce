@@ -28,6 +28,7 @@ def cadastrar_produto(payload: ProdutoCreateRequest) -> dict:
         codigo=payload.codigo,
         preco=payload.preco,
         tipo=payload.tipo,
+        estoque=payload.estoque,
     )
 
 

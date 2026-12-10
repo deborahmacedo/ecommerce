@@ -88,10 +88,15 @@ export const storeApi = {
     apiRequest<{ status: string }>('/health'),
 
   // 1. Cadastrar Produto: POST /loja/produto
-  createProduct: (codigo: number, preco: number, tipo?: ProductType) =>
+  createProduct: (codigo: number, preco: number, tipo?: ProductType, estoque?: number) =>
     apiRequest<ProductResponse>('/loja/produto', {
       method: 'POST',
-      body: { codigo, preco, ...(tipo ? { tipo } : {}) },
+      body: {
+        codigo,
+        preco,
+        ...(tipo ? { tipo } : {}),
+        ...(estoque !== undefined ? { estoque } : {}),
+      },
     }),
 
   // 2. Consultar Estoque: GET /loja/produto/{codigo}/estoque
