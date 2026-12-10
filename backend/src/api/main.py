@@ -7,7 +7,7 @@ from src.api.routes import router as loja_router
 app = FastAPI(
     title="API E-commerce de Artesanato",
     description="Controle de produtos e estoque - DIM0517",
-    version="0.1.0",
+    version="1.1.0",
 )
 
 app.add_middleware(
