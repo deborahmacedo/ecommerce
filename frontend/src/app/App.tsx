@@ -334,7 +334,7 @@ export default function App() {
               <a href="#">Instagram</a>
               <a href="#">Pinterest</a>
             </div>
-            <small>© 2026 Ateliê Potiguar &middot; DIM0517</small>
+            <small>© 2025 Ateliê Potiguar &middot; DIM0517</small>
           </div>
         </footer>
       )}
