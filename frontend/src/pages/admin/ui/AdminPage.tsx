@@ -216,6 +216,7 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
   const [productCode, setProductCode] = useState('')
   const [productPrice, setProductPrice] = useState('')
   const [productType, setProductType] = useState<ProductType>('NORMAL')
+  const [productStock, setProductStock] = useState('')
   const [lastCreated, setLastCreated] = useState<ProductResponse | null>(null)
 
   // 2. Consultar Estoque
@@ -322,8 +323,22 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
       return
     }
 
+    let stockNum: number | undefined
+    if (productStock.trim() !== '') {
+      const parsedStock = Number(productStock.trim())
+      if (!Number.isInteger(parsedStock) || parsedStock < 0) {
+        setMessage({
+          type: 'error',
+          text: 'O estoque inicial deve ser um número inteiro maior ou igual a zero.',
+        })
+        setLoading(false)
+        return
+      }
+      stockNum = parsedStock
+    }
+
     try {
-      const product = await storeApi.createProduct(codeNum, priceNum, productType)
+      const product = await storeApi.createProduct(codeNum, priceNum, productType, stockNum)
       setKnownProducts((current) => [
         product,
         ...current.filter((item) => item.codigo !== product.codigo),
@@ -338,7 +353,7 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
       addActivity({
         kind: 'product',
         title: 'Produto Cadastrado',
-        detail: `Código ${product.codigo} · ${typeDetail} · ${money.format(product.preco)} · Estoque inicial: 0`,
+        detail: `Código ${product.codigo} · ${typeDetail} · ${money.format(product.preco)} · Estoque inicial: ${product.estoque}`,
       })
       setMessage({
         type: 'success',
@@ -347,6 +362,7 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
       setProductCode('')
       setProductPrice('')
       setProductType('NORMAL')
+      setProductStock('')
       setApiOnline(true)
     } catch (error) {
       setMessage({ type: 'error', text: (error as Error).message })
@@ -736,7 +752,7 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
             </article>
           </div>
 
-          {/* Atalhos Rápidos para as 5 Operações da Tarefa 01 */}
+          {/* Atalhos Rápidos para as Operações da Tarefa 04 */}
           <div className="quick-actions-bar">
             <div className="admin-section-title">
               <div>
@@ -749,7 +765,7 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
               <button className="op-card" onClick={() => changeTab('cadastrar')}>
                 <span className="op-tag">POST /loja/produto</span>
                 <h3>1. Cadastrar Produto</h3>
-                <p>Cria produto (Normal, Destaque ou Importado) com código e preço. Estoque inicial é 0.</p>
+                <p>Cria produto (Normal, Destaque ou Importado) com código, preço e estoque inicial opcional.</p>
                 <span className="op-arrow">Acessar →</span>
               </button>
 
@@ -915,8 +931,9 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
             <p className="eyebrow">Operação 1 · POST /loja/produto</p>
             <h2>Cadastrar Produto</h2>
             <p>
-              Solicita um código inteiro, um preço decimal e o tipo do produto (Normal, Destaque ou
-              Importado). O estoque inicial é sempre zero e produtos Destaque começam com 10 pontos.
+              Solicita um código inteiro, um preço decimal, o tipo do produto (Normal, Destaque ou
+              Importado) e um estoque inicial opcional. Se o estoque não for informado, começa com
+              zero; produtos Destaque começam com 10 pontos.
             </p>
 
             {lastCreated && (
@@ -941,7 +958,7 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
                   {lastCreated.tipo === 'DESTAQUE' && (
                     <> · Popularidade inicial: <strong>{lastCreated.pontuacao ?? 10} pts</strong></>
                   )}
-                  {' '}· Saldo inicial: <strong>0 unidades</strong>
+                  {' '}· Saldo inicial: <strong>{lastCreated.estoque} {lastCreated.estoque === 1 ? 'unidade' : 'unidades'}</strong>
                 </p>
                 <button
                   type="button"
@@ -998,6 +1015,21 @@ export function AdminPage({ onBackToStore }: AdminPageProps) {
                 Destaque inicia com 10 pts (+1 a cada 10 un. vendidas) · Importado recebe reajuste percentual dedicado
               </small>
             </div>
+
+            <label>
+              Estoque inicial (opcional)
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={productStock}
+                onChange={(e) => setProductStock(e.target.value)}
+                placeholder="0"
+              />
+              <small className="field-hint">
+                Deixe em branco para iniciar com 0 unidades (não aceita valores negativos)
+              </small>
+            </label>
 
             <FormInlineAlert message={message} />
             <SubmitButton loading={loading}>Cadastrar Produto</SubmitButton>

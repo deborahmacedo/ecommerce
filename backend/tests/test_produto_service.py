@@ -24,6 +24,74 @@ class TestCadastrarProduto:
             "tipo": "NORMAL",
         }
 
+    def test_cadastrar_produto_com_estoque_inicial_informado(
+        self, produto_service: ProdutoService
+    ) -> None:
+        resultado = produto_service.cadastrar_produto(
+            codigo=123, preco=59.90, tipo="NORMAL", estoque=20
+        )
+
+        assert resultado == {
+            "codigo": 123,
+            "preco": 59.90,
+            "estoque": 20,
+            "tipo": "NORMAL",
+        }
+        assert produto_service.consultar_estoque(codigo=123) == {"codigo": 123, "estoque": 20}
+
+    def test_cadastrar_produto_com_estoque_inicial_zero_explicito(
+        self, produto_service: ProdutoService
+    ) -> None:
+        resultado = produto_service.cadastrar_produto(codigo=130, preco=25.00, estoque=0)
+
+        assert resultado == {
+            "codigo": 130,
+            "preco": 25.00,
+            "estoque": 0,
+            "tipo": "NORMAL",
+        }
+
+    def test_cadastrar_produto_destaque_e_importado_com_estoque_inicial(
+        self, produto_service: ProdutoService
+    ) -> None:
+        destaque = produto_service.cadastrar_produto(
+            codigo=131, preco=120.00, tipo="DESTAQUE", estoque=15
+        )
+        importado = produto_service.cadastrar_produto(
+            codigo=132, preco=250.00, tipo="IMPORTADO", estoque=8
+        )
+
+        assert destaque == {
+            "codigo": 131,
+            "preco": 120.00,
+            "estoque": 15,
+            "tipo": "DESTAQUE",
+            "pontuacao": 10,
+        }
+        assert importado == {
+            "codigo": 132,
+            "preco": 250.00,
+            "estoque": 8,
+            "tipo": "IMPORTADO",
+        }
+
+    @pytest.mark.parametrize("estoque_invalido", [-1, -20, True, 1.5, "10"])
+    def test_cadastrar_produto_rejeita_estoque_inicial_invalido(
+        self,
+        produto_service: ProdutoService,
+        repository: ProdutoRepository,
+        estoque_invalido: object,
+    ) -> None:
+        with pytest.raises(DadosInvalidosError):
+            produto_service.cadastrar_produto(
+                codigo=133,
+                preco=49.90,
+                tipo="NORMAL",
+                estoque=estoque_invalido,  # type: ignore[arg-type]
+            )
+
+        assert repository.buscar_por_codigo(133) is None
+
     def test_cadastrar_produto_tipo_normal_explicito(self, produto_service: ProdutoService) -> None:
         resultado = produto_service.cadastrar_produto(codigo=124, preco=39.90, tipo="NORMAL")
 

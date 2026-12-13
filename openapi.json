@@ -3,7 +3,7 @@
   "info": {
     "title": "API E-commerce de Artesanato",
     "description": "Controle de produtos e estoque - DIM0517",
-    "version": "0.1.0"
+    "version": "1.1.0"
   },
   "paths": {
     "/loja/produto": {
@@ -30,6 +30,51 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProdutoResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/loja/produto/reajuste": {
+      "put": {
+        "tags": [
+          "Loja"
+        ],
+        "summary": "Reajustar Produtos Importados",
+        "operationId": "reajustar_produtos_importados_loja_produto_reajuste_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReajustePrecoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProdutoResponse"
+                  },
+                  "type": "array",
+                  "title": "Response Reajustar Produtos Importados Loja Produto Reajuste Put"
                 }
               }
             }
@@ -358,6 +403,28 @@
           "preco": {
             "type": "number",
             "title": "Preco"
+          },
+          "tipo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo"
+          },
+          "estoque": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estoque"
           }
         },
         "type": "object",
@@ -380,15 +447,44 @@
           "estoque": {
             "type": "integer",
             "title": "Estoque"
+          },
+          "tipo": {
+            "type": "string",
+            "title": "Tipo"
+          },
+          "pontuacao": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pontuacao"
           }
         },
         "type": "object",
         "required": [
           "codigo",
           "preco",
-          "estoque"
+          "estoque",
+          "tipo"
         ],
         "title": "ProdutoResponse"
+      },
+      "ReajustePrecoRequest": {
+        "properties": {
+          "taxa": {
+            "type": "number",
+            "title": "Taxa"
+          }
+        },
+        "type": "object",
+        "required": [
+          "taxa"
+        ],
+        "title": "ReajustePrecoRequest"
       },
       "ValidationError": {
         "properties": {

@@ -81,7 +81,7 @@ export default function App() {
               fontWeight: 600,
             }}
           >
-            Acessar Gestão da API (Tarefa 01) →
+            Acessar Gestão da API (Tarefa 04) →
           </button>
         </p>
       </div>
@@ -175,7 +175,7 @@ export default function App() {
                   style={{ color: 'var(--ocean)', borderColor: 'var(--ocean)' }}
                   onClick={() => navigate('admin')}
                 >
-                  Gestão da API (5 Operações) →
+                  Gestão da API (6 Operações) →
                 </button>
               </div>
             </div>

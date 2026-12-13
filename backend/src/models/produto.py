@@ -58,6 +58,7 @@ class ProdutoCreateRequest(BaseModel):
     codigo: StrictInt
     preco: float
     tipo: str | None = None
+    estoque: StrictInt | None = None
 
 
 class ProdutoResponse(BaseModel):

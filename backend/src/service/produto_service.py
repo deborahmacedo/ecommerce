@@ -31,7 +31,13 @@ class ProdutoService:
 
         return tipo_normalizado
 
-    def cadastrar_produto(self, codigo: int, preco: float, tipo: str | None = None) -> dict:
+    def cadastrar_produto(
+        self,
+        codigo: int,
+        preco: float,
+        tipo: str | None = None,
+        estoque: int | None = None,
+    ) -> dict:
         if isinstance(codigo, bool) or not isinstance(codigo, int) or codigo <= 0:
             raise DadosInvalidosError("O código do produto deve ser um inteiro positivo.")
 
@@ -44,6 +50,13 @@ class ProdutoService:
         ):
             raise DadosInvalidosError("O preço do produto deve ser maior que zero.")
 
+        if estoque is None:
+            estoque_inicial = 0
+        elif isinstance(estoque, bool) or not isinstance(estoque, int) or estoque < 0:
+            raise DadosInvalidosError("O estoque inicial deve ser um número inteiro maior ou igual a zero.")
+        else:
+            estoque_inicial = estoque
+
         tipo_normalizado = self._validar_tipo(tipo)
 
         if self.repository.buscar_por_codigo(codigo) is not None:
@@ -54,13 +67,13 @@ class ProdutoService:
             novo_produto: Produto = ProdutoDestaque(
                 codigo=codigo,
                 preco=preco_arredondado,
-                estoque=0,
+                estoque=estoque_inicial,
             )
         else:
             novo_produto = Produto(
                 codigo=codigo,
                 preco=preco_arredondado,
-                estoque=0,
+                estoque=estoque_inicial,
                 tipo=tipo_normalizado,
             )
         self.repository.adicionar(novo_produto)
